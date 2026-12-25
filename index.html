@@ -39,7 +39,7 @@
 .ra-presets button{padding:7px 2px;line-height:1.25}
 .ra-presets button small{display:block;font-size:10px;opacity:.75}
 .ra-poses{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.ra-axis{display:grid;grid-template-columns:20px 112px minmax(0,1fr) 54px;gap:7px;align-items:center;padding:7px 0;border-top:1px solid var(--hatch-widget-border,#e1e7ee)}
+.ra-axis{display:grid;grid-template-columns:20px 112px minmax(0,1fr) 68px;gap:7px;align-items:center;padding:7px 0;border-top:1px solid var(--hatch-widget-border,#e1e7ee)}
 .ra-axis.off{opacity:.42}
 .ra-axis input[type=checkbox]{width:17px;height:17px;accent-color:#e86a17}
 .ra-axis input[type=range]{width:100%;accent-color:var(--c,#e86a17)}
@@ -47,6 +47,10 @@
 .ra-aname i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
 .ra-adesc{display:block;font-size:10.5px;font-weight:400;color:var(--hatch-widget-muted,#66707c)}
 .ra-aval{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.ra-aval .ra-numwrap{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.ra-num{width:52px;padding:4px 4px;font:inherit;font-size:13px;text-align:right;border:1px solid var(--hatch-widget-border,#ccd4dd);border-radius:7px;background:var(--hatch-widget-surface,#fff);color:var(--hatch-widget-text,#17202a)}
+.ra-num:focus{outline:2px solid #e86a17;outline-offset:0;border-color:#e86a17}
+.ra-num:disabled{opacity:.6}
 .ra-aval small{display:block;color:var(--hatch-widget-muted,#66707c);font-size:10px}
 .ra-opts{display:flex;flex-wrap:wrap;gap:12px;margin:11px 0;font-size:12.5px}
 .ra-opts label{display:flex;gap:5px;align-items:center;cursor:pointer}
@@ -258,12 +262,25 @@ AXES.forEach(function(ax){
  row.innerHTML='<input type="checkbox" aria-label="'+ax.name+'を使う">'+
   '<span class="ra-aname"><i></i>'+ax.name+'<span class="ra-adesc">'+ax.desc+'</span></span>'+
   '<input type="range" step="1" aria-label="'+ax.name+'の角度">'+
-  '<span class="ra-aval"><b>0°</b><small></small></span>';
+  '<span class="ra-aval"><span class="ra-numwrap"><input class="ra-num" type="number" step="1" inputmode="numeric" aria-label="'+ax.name+'の角度を直接入力">°</span><small></small></span>';
  axesBox.appendChild(row);
  var cb=row.children[0],sl=row.children[2],val=row.children[3];
- rowEls[ax.id]={row:row,cb:cb,sl:sl,val:val};
+ var num=val.querySelector(".ra-num"),rangeLab=val.querySelector("small");
+ rowEls[ax.id]={row:row,cb:cb,sl:sl,val:val,num:num,rangeLab:rangeLab};
  cb.addEventListener("change",function(){S.enabled[ax.id]=cb.checked;syncUI();draw();drawMap();save()});
  sl.addEventListener("input",function(){S.angles[ax.id]=Number(sl.value);syncVals();draw();save()});
+ function applyNum(finalize){
+  var v=Number(num.value);
+  if(num.value.trim()===""||!isFinite(v)){if(finalize)syncVals();return}
+  var r=rangeOf(ax);
+  v=Math.max(r[0],Math.min(r[1],v));
+  S.angles[ax.id]=v;sl.value=v;
+  if(finalize)num.value=Math.round(v);
+  syncVals();draw();save();
+ }
+ num.addEventListener("input",function(){applyNum(false)});
+ num.addEventListener("change",function(){applyNum(true)});
+ num.addEventListener("blur",function(){applyNum(true)});
 });
 document.querySelectorAll("[data-pose]").forEach(function(b){
  b.addEventListener("click",function(){
@@ -291,7 +308,8 @@ $("ra-showaxes").addEventListener("change",function(e){S.showAxes=e.target.check
 function syncVals(){
  AXES.forEach(function(ax){
   var e=rowEls[ax.id],r=rangeOf(ax);
-  e.val.innerHTML="<b>"+Math.round(S.angles[ax.id])+"°</b><small>"+r[0]+"〜"+r[1]+"</small>";
+  if(document.activeElement!==e.num)e.num.value=Math.round(S.angles[ax.id]);
+  e.rangeLab.textContent=r[0]+"〜"+r[1]+"°";
  });
 }
 function syncUI(){
@@ -300,6 +318,7 @@ function syncUI(){
   e.cb.checked=!!S.enabled[ax.id];
   e.sl.min=r[0];e.sl.max=r[1];e.sl.value=S.angles[ax.id];
   e.sl.disabled=!S.enabled[ax.id];
+  e.num.min=r[0];e.num.max=r[1];e.num.disabled=!S.enabled[ax.id];
   e.row.classList.toggle("off",!S.enabled[ax.id]);
  });
  $("ra-unlimited").checked=!!S.unlimited;
